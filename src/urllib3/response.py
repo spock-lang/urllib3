@@ -352,13 +352,21 @@ class MultiDecoder(ContentDecoder):
         self._decoders = [_get_decoder(e) for e in encodings]
 
     def flush(self) -> bytes:
-        return self._decoders[0].flush()
+        data = b""
+        for d in reversed(self._decoders):
+            if data:
+                data = d.decompress(data)
+            data += d.flush()
+        return data
 
     def decompress(self, data: bytes, max_length: int = -1) -> bytes:
-        if max_length <= 0:
+        if max_length < 0:
             for d in reversed(self._decoders):
                 data = d.decompress(data)
             return data
+        if max_length == 0:
+            self._decoders[-1].decompress(data, max_length=0)
+            return b""
 
         ret = bytearray()
         # Every while loop iteration goes through all decoders once.
